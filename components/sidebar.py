@@ -14,9 +14,10 @@ def render_sidebar():
 
     st.sidebar.markdown("---")
     st.sidebar.page_link("pages/dashboard.py",        label="📊  Analytics Dashboard")
-    st.sidebar.page_link("pages/admin_panel.py",      label="🔒  Admin Panel")
+    st.sidebar.page_link("pages/admin_panel.py",      label="🛠  Admin Panel")
+    st.sidebar.page_link("pages/ops_copilot.py",      label="🤖  Ops Copilot (Agent)")
     st.sidebar.page_link("pages/hotspot_analysis.py", label="🗺️  Hotspot Prediction")
-    st.sidebar.page_link("pages/safe_route.py",       label="🛣️  AI Safe Route")
+    st.sidebar.page_link("pages/safe_route.py",       label="🛡️  AI Safe Route")
     st.sidebar.page_link("pages/patrol_route.py",     label="🚓  AI Patrolling Agent")
     st.sidebar.markdown("---")
 
