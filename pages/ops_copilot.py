@@ -5,6 +5,7 @@ import pandas as pd
 from components.sidebar import render_sidebar
 from utils.style_loader import load_styles
 from database.database import (
+    init_db,
     get_all_reports,
     get_agent_runs,
     get_agent_steps,
@@ -17,6 +18,7 @@ from ai_engine.agent_orchestrator import CrimeOpsAgent
 
 st.set_page_config(page_title="AI Crime Intelligence | Ops Copilot", page_icon="🤖", layout="wide")
 load_styles()
+init_db()
 render_sidebar()
 
 st.markdown("""

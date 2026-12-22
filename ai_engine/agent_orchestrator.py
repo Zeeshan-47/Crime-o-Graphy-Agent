@@ -6,6 +6,7 @@ from typing import Any, Dict, List
 from dotenv import load_dotenv
 
 from database.database import (
+    init_db,
     complete_agent_run,
     create_agent_action,
     create_agent_run,
@@ -338,6 +339,7 @@ class CrimeOpsAgent:
     # ---------- Orchestration ----------
     def run(self, goal: str, context: Dict[str, Any] = None, max_steps: int = 8) -> Dict[str, Any]:
         context = context or {}
+        init_db()  # ensures agent tables exist on fresh deployments
         run_id = create_agent_run(goal=goal, input_payload=context, status="running")
         steps: List[Dict[str, Any]] = []
         try:
