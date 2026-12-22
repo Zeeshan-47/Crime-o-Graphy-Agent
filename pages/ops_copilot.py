@@ -21,30 +21,87 @@ load_styles()
 init_db()
 render_sidebar()
 
-st.markdown("""
-<div style="padding: 10px 0 20px 0;">
-    <h1 style="font-size:2.4rem; margin-bottom:4px;">🤖 Ops Copilot (Agentic AI)</h1>
-    <p style="color:#7c83a8; font-size:1rem; margin-top:0;">
-        Goal-driven AI agent that triages reports, plans patrol actions, and proposes next steps with human approval.
-    </p>
-</div>
-""", unsafe_allow_html=True)
-
 if "agent_last_result" not in st.session_state:
     st.session_state.agent_last_result = None
+
+reports = get_all_reports()
+runs = get_agent_runs(limit=30)
+pending = get_agent_actions(status="pending", limit=100)
+
+# Hero
+st.markdown(
+    """
+    <div class="glass-card" style="padding:22px 24px; margin-bottom:18px; background:linear-gradient(135deg, rgba(124,58,237,0.14), rgba(6,182,212,0.08));">
+      <div style="display:flex; justify-content:space-between; gap:16px; align-items:flex-start; flex-wrap:wrap;">
+        <div>
+          <p style="margin:0 0 8px 0; color:#a78bfa; font-size:0.72rem; letter-spacing:1.6px; text-transform:uppercase; font-weight:700;">Agentic Workflow</p>
+          <h1 style="font-size:2.2rem; margin:0 0 8px 0;">🤖 Ops Copilot</h1>
+          <p style="color:#9aa3c7; font-size:0.98rem; margin:0; max-width:760px; line-height:1.7;">
+            Goal-driven agent that selects tools, triages crime reports, plans patrol recommendations, logs every step, and waits for human approval before applying actions.
+          </p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <span class="status-chip status-completed">Tool-Using</span>
+          <span class="status-chip status-pending">Human Approval</span>
+          <span class="status-chip status-running">Audit Logged</span>
+        </div>
+      </div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+# KPI row
+m1, m2, m3, m4 = st.columns(4)
+with m1:
+    st.metric("Reports Available", len(reports))
+with m2:
+    st.metric("Agent Runs", len(runs))
+with m3:
+    st.metric("Pending Actions", len(pending))
+with m4:
+    last_status = (dict(runs[0]).get("status") if runs else "none").title()
+    st.metric("Last Run Status", last_status)
+
+st.markdown("---")
+
+
+def _status_chip(status: str) -> str:
+    s = (status or "unknown").lower()
+    cls = "status-pending"
+    if s in ("completed", "approved"):
+        cls = "status-completed"
+    elif s in ("failed", "rejected"):
+        cls = "status-failed"
+    elif s in ("running", "pending"):
+        cls = "status-running" if s == "running" else "status-pending"
+    return f'<span class="status-chip {cls}">{s}</span>'
 
 
 def _render_result(result: dict):
     if not result:
+        st.markdown(
+            """
+            <div class="glass-card" style="text-align:center; padding:28px;">
+              <p style="margin:0; color:#c4c9e8; font-size:1rem;">No agent run yet. Start with report triage or patrol planning.</p>
+              <p class="small-muted" style="margin:8px 0 0 0;">The agent will show its tool calls, outputs, and recommended action here.</p>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
         return
+
     status = result.get("status", "completed")
     color = "#10b981" if status == "completed" else "#f43f5e"
     st.markdown(
         f"""
         <div class="glass-card" style="border-left:4px solid {color};">
-            <p style="color:#7c83a8; font-size:0.72rem; text-transform:uppercase; letter-spacing:1px; margin:0 0 6px 0;">Agent Result</p>
-            <p style="color:#f0f0ff; margin:0; line-height:1.7;">{result.get('final_output','')}</p>
-            <p style="color:#7c83a8; font-size:0.78rem; margin:10px 0 0 0;">Run ID: {result.get('run_id','-')} | Status: {status}</p>
+            <div style="display:flex; justify-content:space-between; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:8px;">
+              <p style="color:#7c83a8; font-size:0.72rem; text-transform:uppercase; letter-spacing:1px; margin:0;">Agent Result</p>
+              {_status_chip(status)}
+            </div>
+            <p style="color:#f0f0ff; margin:0; line-height:1.75; white-space:pre-wrap;">{result.get('final_output','')}</p>
+            <p style="color:#7c83a8; font-size:0.78rem; margin:12px 0 0 0;">Run ID: {result.get('run_id','-')}</p>
         </div>
         """,
         unsafe_allow_html=True,
@@ -52,9 +109,11 @@ def _render_result(result: dict):
 
     steps = result.get("steps", [])
     if steps:
-        with st.expander("Execution Trace (Tool Calls)", expanded=True):
+        with st.expander(f"Execution Trace ({len(steps)} tool call(s))", expanded=True):
             for s in steps:
-                st.markdown(f"**Step {s.get('step')}** — `{s.get('tool')}`")
+                step_no = s.get("step")
+                tool = s.get("tool")
+                st.markdown(f"**Step {step_no}** · `{tool}`")
                 c1, c2 = st.columns(2)
                 with c1:
                     st.caption("Input")
@@ -64,7 +123,7 @@ def _render_result(result: dict):
                     st.code(json.dumps(s.get("result", {}), indent=2, default=str), language="json")
 
 
-reports = get_all_reports()
+# Build report options
 report_options = []
 report_label_map = {}
 for r in reports:
@@ -76,15 +135,30 @@ for r in reports:
 tab1, tab2, tab3 = st.tabs(["Run Agent", "Pending Actions", "Run History"])
 
 with tab1:
-    colA, colB = st.columns([1.2, 1])
+    colA, colB = st.columns([1.2, 1], gap="large")
+
     with colA:
-        st.markdown("<h3>Auto-Triage a Crime Report</h3>", unsafe_allow_html=True)
+        st.markdown('<div class="section-panel">', unsafe_allow_html=True)
+        st.markdown("### Report Triage Agent")
+        st.caption("Automatically analyzes a report, saves AI insights, and proposes the next action for human review.")
         if report_options:
             selected_report_id = st.selectbox(
                 "Select report",
                 options=report_options,
                 format_func=lambda rid: report_label_map.get(rid, str(rid)),
             )
+            preview = get_report_by_id(int(selected_report_id))
+            if preview:
+                p = dict(preview)
+                st.markdown(
+                    f"""
+                    <div style="margin:8px 0 12px 0; padding:12px 14px; border-radius:12px; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.06);">
+                      <p class="small-muted" style="margin:0 0 6px 0;">Report preview</p>
+                      <p style="margin:0; color:#d7dcf2; line-height:1.6;">{(p.get('description') or '')[:260]}</p>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
             if st.button("Run Triage Agent", use_container_width=True, type="primary"):
                 with st.spinner("Agent is analyzing report and choosing tools..."):
                     agent = CrimeOpsAgent()
@@ -96,9 +170,12 @@ with tab1:
                 st.rerun()
         else:
             st.info("No reports found. Add reports first.")
+        st.markdown('</div>', unsafe_allow_html=True)
 
     with colB:
-        st.markdown("<h3>Patrol Planning Copilot</h3>", unsafe_allow_html=True)
+        st.markdown('<div class="section-panel">', unsafe_allow_html=True)
+        st.markdown("### Patrol Planning Agent")
+        st.caption("Uses hotspot and route tools to recommend a patrol route and propose a deployment action.")
         with st.form("patrol_agent_form"):
             source = st.text_input("Source", placeholder="e.g. Jinnah Road, Quetta")
             destination = st.text_input("Destination", placeholder="e.g. Satellite Town, Quetta")
@@ -121,13 +198,13 @@ with tab1:
                     )
                 st.session_state.agent_last_result = result
                 st.rerun()
+        st.markdown('</div>', unsafe_allow_html=True)
 
-    st.markdown("---")
-    st.markdown("<h3>Latest Agent Output</h3>", unsafe_allow_html=True)
+    st.markdown("### Latest Agent Output")
     _render_result(st.session_state.agent_last_result)
 
 with tab2:
-    st.markdown("<h3>Human Approval Queue</h3>", unsafe_allow_html=True)
+    st.markdown("### Human Approval Queue")
     st.caption("The agent proposes actions. Approve or reject them here (human-in-the-loop).")
     pending = get_agent_actions(status="pending", limit=100)
     if not pending:
@@ -141,44 +218,51 @@ with tab2:
             except Exception:
                 payload = {"raw": action.get("payload_json")}
 
-            title = f"Action #{action['id']} • {action['action_type']} • target={action.get('target_type')}:{action.get('target_id')}"
-            with st.container():
-                st.markdown(
-                    f"""
-                    <div class="glass-card" style="padding:16px 18px;">
-                        <p style="color:#f0f0ff; font-weight:700; margin:0 0 6px 0;">{title}</p>
-                        <p style="color:#c4c9e8; margin:0 0 8px 0;">Reason: {action.get('reason') or '-'}</p>
-                        <p style="color:#7c83a8; font-size:0.8rem; margin:0;">Run ID: {action.get('run_id')} | Created: {action.get('created_at')}</p>
+            title = f"Action #{action['id']} • {action['action_type']}"
+            target = f"{action.get('target_type')}:{action.get('target_id')}"
+            st.markdown(
+                f"""
+                <div class="glass-card" style="padding:16px 18px; margin-bottom:10px;">
+                    <div style="display:flex; justify-content:space-between; gap:10px; align-items:center; flex-wrap:wrap;">
+                      <p style="color:#f0f0ff; font-weight:700; margin:0;">{title}</p>
+                      <span class="status-chip status-pending">pending</span>
                     </div>
-                    """,
-                    unsafe_allow_html=True,
-                )
-                with st.expander("Action Payload", expanded=False):
-                    st.code(json.dumps(payload, indent=2, default=str), language="json")
+                    <p style="color:#9aa3c7; margin:8px 0 6px 0; line-height:1.6;"><b style="color:#c4c9e8;">Reason:</b> {action.get('reason') or '-'}</p>
+                    <p style="color:#7c83a8; font-size:0.8rem; margin:0;">Target: {target} | Run ID: {action.get('run_id')} | Created: {action.get('created_at')}</p>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
 
-                b1, b2, b3 = st.columns([1, 1, 2])
-                with b1:
-                    if st.button("Approve & Apply", key=f"approve_{action['id']}"):
-                        res = apply_agent_action(action["id"])
-                        if res.get("ok"):
-                            st.success(res.get("message"))
-                        else:
-                            st.error(res.get("message"))
-                        st.rerun()
-                with b2:
-                    if st.button("Reject", key=f"reject_{action['id']}"):
-                        resolve_agent_action(action["id"], "rejected")
-                        st.info("Action rejected.")
-                        st.rerun()
-                with b3:
-                    if action.get("target_type") == "report" and action.get("target_id"):
-                        rep = get_report_by_id(int(action["target_id"]))
-                        if rep:
-                            repd = dict(rep)
-                            st.caption(f"Report #{repd['id']} status: {repd.get('status')} | priority: {repd.get('priority')} | suspicious: {repd.get('suspicious_status')}")
+            with st.expander("Action Payload", expanded=False):
+                st.code(json.dumps(payload, indent=2, default=str), language="json")
+
+            b1, b2, b3 = st.columns([1, 1, 2])
+            with b1:
+                if st.button("Approve & Apply", key=f"approve_{action['id']}", type="primary"):
+                    res = apply_agent_action(action["id"])
+                    if res.get("ok"):
+                        st.success(res.get("message"))
+                    else:
+                        st.error(res.get("message"))
+                    st.rerun()
+            with b2:
+                if st.button("Reject", key=f"reject_{action['id']}"):
+                    resolve_agent_action(action["id"], "rejected")
+                    st.info("Action rejected.")
+                    st.rerun()
+            with b3:
+                if action.get("target_type") == "report" and action.get("target_id"):
+                    rep = get_report_by_id(int(action["target_id"]))
+                    if rep:
+                        repd = dict(rep)
+                        st.caption(
+                            f"Report #{repd['id']} | status: {repd.get('status')} | priority: {repd.get('priority')} | suspicious: {repd.get('suspicious_status')}"
+                        )
+            st.markdown("<div style='height:6px'></div>", unsafe_allow_html=True)
 
 with tab3:
-    st.markdown("<h3>Agent Run History & Audit Log</h3>", unsafe_allow_html=True)
+    st.markdown("### Agent Run History & Audit Log")
     runs = get_agent_runs(limit=30)
     if not runs:
         st.info("No agent runs yet.")
@@ -186,16 +270,22 @@ with tab3:
         run_rows = []
         for r in runs:
             rd = dict(r)
-            run_rows.append({
-                "Run ID": rd.get("id"),
-                "Goal": rd.get("goal"),
-                "Status": rd.get("status"),
-                "Created": rd.get("created_at"),
-                "Completed": rd.get("completed_at"),
-            })
+            run_rows.append(
+                {
+                    "Run ID": rd.get("id"),
+                    "Goal": rd.get("goal"),
+                    "Status": rd.get("status"),
+                    "Created": rd.get("created_at"),
+                    "Completed": rd.get("completed_at"),
+                }
+            )
         st.dataframe(pd.DataFrame(run_rows), use_container_width=True, hide_index=True)
 
-        selected_run_id = st.selectbox("Inspect run", options=[dict(r)["id"] for r in runs], format_func=lambda x: f"Run #{x}")
+        selected_run_id = st.selectbox(
+            "Inspect run",
+            options=[dict(r)["id"] for r in runs],
+            format_func=lambda x: f"Run #{x}",
+        )
         if selected_run_id:
             steps = get_agent_steps(int(selected_run_id))
             if not steps:
@@ -203,7 +293,10 @@ with tab3:
             else:
                 for s in steps:
                     sd = dict(s)
-                    st.markdown(f"**Step {sd.get('step_no')}** — `{sd.get('tool_name')}` ({sd.get('status')})")
+                    st.markdown(
+                        f"**Step {sd.get('step_no')}** · `{sd.get('tool_name')}` · {_status_chip(sd.get('status'))}",
+                        unsafe_allow_html=True,
+                    )
                     c1, c2 = st.columns(2)
                     with c1:
                         st.caption("Input")
@@ -220,10 +313,6 @@ with tab3:
 
     st.markdown("---")
     st.markdown("#### Notes")
-    st.markdown(
-        """
-        - The agent uses Gemini tool-calling when `GEMINI_API_KEY` is configured; otherwise it falls back to a deterministic local agent loop.
-        - Actions are **proposed** by the agent and require human approval before being applied.
-        - This gives you an auditable agent workflow (runs, tool steps, and actions).
-        """
+    st.info(
+        "The agent uses Gemini tool-calling when available. If Gemini tool-calling fails, it falls back to a deterministic local agent loop so the demo still works. Actions are proposed and require human approval before application."
     )
