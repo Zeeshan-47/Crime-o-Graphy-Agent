@@ -7,7 +7,7 @@ from utils.helpers import parse_ai_json_response
 load_dotenv()
 
 genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
-model = genai.GenerativeModel('gemini-2.5-flash')
+model = genai.GenerativeModel(os.getenv('GEMINI_MODEL', 'gemini-3.5-flash-lite'))
 
 def detect_fake_report(description: str) -> dict:
     """Analyzes a report and estimates authenticity."""

@@ -27,6 +27,6 @@ def render_sidebar():
         <p style="color:#a78bfa; font-size:0.72rem; font-weight:600; letter-spacing:1px;
                   text-transform:uppercase; margin:0 0 4px 0;">Powered By</p>
         <p style="color:#f0f0ff; font-size:0.85rem; font-weight:700; margin:0;">Google Gemini AI</p>
-        <p style="color:#4a5080; font-size:0.7rem; margin:4px 0 0 0;">gemini-2.5-flash</p>
+        <p style="color:#4a5080; font-size:0.7rem; margin:4px 0 0 0;">gemini-3.5-flash-lite</p>
     </div>
     """, unsafe_allow_html=True)

@@ -60,7 +60,7 @@ class CrimeOpsAgent:
 
     def __init__(self):
         self.api_key = os.getenv("GEMINI_API_KEY")
-        self.model_name = "gemini-2.5-flash"
+        self.model_name = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
         self.model = None
         self._init_model()
 
@@ -344,7 +344,17 @@ class CrimeOpsAgent:
             if self.model is None:
                 result = self._run_fallback(run_id, goal, context, steps)
             else:
-                result = self._run_with_gemini(run_id, goal, context, steps, max_steps=max_steps)
+                try:
+                    result = self._run_with_gemini(run_id, goal, context, steps, max_steps=max_steps)
+                except Exception as gemini_err:
+                    # Fallback keeps the demo usable when model/tool-calling is unavailable.
+                    log_agent_step(run_id, 0, "gemini_orchestrator_error", {"goal": goal, "model": self.model_name}, {"error": str(gemini_err)}, status="failed")
+                    steps.append({"step": 0, "tool": "gemini_orchestrator_error", "args": {"goal": goal, "model": self.model_name}, "result": {"error": str(gemini_err)}})
+                    result = self._run_fallback(run_id, goal, context, steps)
+                    result["final_output"] = (
+                        "Gemini tool-calling unavailable, used deterministic fallback agent.\n\n"
+                        + result.get("final_output", "")
+                    )
             complete_agent_run(run_id, status="completed", final_output=result.get("final_output", ""))
             result["run_id"] = run_id
             result["steps"] = steps
