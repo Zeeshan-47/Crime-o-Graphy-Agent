@@ -33,8 +33,23 @@
 }
 
 /* ── All Text ── */
-*, p, span, li, label, div {
+/* Text font (exclude Streamlit material icons) */
+html, body, .stApp, p, li, label, div, input, textarea, button, select {
     font-family: 'Inter', sans-serif !important;
+}
+
+span:not([data-testid="stIconMaterial"]):not(.material-symbols-rounded):not(.material-icons) {
+    font-family: 'Inter', sans-serif !important;
+}
+
+[data-testid="stIconMaterial"],
+[data-testid="stSidebarCollapseButton"] span,
+[data-testid="stBaseButton-headerNoPadding"] span,
+[data-testid="collapsedControl"] span,
+button[kind="header"] span,
+.material-symbols-rounded,
+.material-icons {
+    font-family: 'Material Symbols Rounded', 'Material Icons', sans-serif !important;
 }
 
 /* ── Headings ── */
